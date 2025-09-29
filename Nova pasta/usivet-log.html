@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>USIVET LOG - Sistema de Monitoramento</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+        }
+        .scanner-animation {
+            animation: scan 2s infinite;
+        }
+        @keyframes scan {
+            0%, 100% { transform: translateY(-10px); opacity: 0.5; }
+            50% { transform: translateY(10px); opacity: 1; }
+        }
+        .status-pending { background: linear-gradient(135deg, #fbbf24, #f59e0b); }
+        .status-transit { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .status-delivered { background: linear-gradient(135deg, #10b981, #059669); }
+        .status-expedicao { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+        .week-selector {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+        }
+        .editable-input {
+            background: #f3f4f6;
+            border: 2px solid #3b82f6;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <!-- Login Screen -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+            <!-- Logo -->
+            <div class="text-center mb-8">
+                <div class="w-24 h-24 mx-auto mb-4 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-full flex items-center justify-center">
+                    <svg class="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 7h-3V6a4 4 0 0 0-8 0v1H5a1 1 0 0 0-1 1v11a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8a1 1 0 0 0-1-1zM10 6a2 2 0 0 1 4 0v1h-4V6zm6 13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9h2v1a1 1 0 0 0 2 0V9h4v1a1 1 0 0 0 2 0V9h2v10z"/>
+                    </svg>
+                </div>
+                <h1 class="text-3xl font-bold text-gray-800">USIVET LOG</h1>
+                <p class="text-gray-600 mt-2">Sistema de Monitoramento de Entregas</p>
+            </div>
+            
+            <form id="loginForm" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Usuário</label>
+                    <input type="text" id="username" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Digite seu usuário" required>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Senha</label>
+                    <input type="password" id="password" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Digite sua senha" required>
+                </div>
+                
+                <button type="submit" class="w-full bg-gradient-to-r from-blue-600 to-indigo-700 text-white py-3 rounded-lg font-semibold hover:from-blue-700 hover:to-indigo-800 transition duration-200">
+                    Entrar
+                </button>
+                
+                <div class="flex justify-between items-center mt-4 text-sm">
+                    <button type="button" id="forgotPasswordBtn" class="text-blue-600 hover:text-blue-800 transition duration-200">
+                        Esqueci minha senha
+                    </button>
+                    <button type="button" id="registerBtn" class="text-green-600 hover:text-green-800 transition duration-200">
+                        Cadastrar usuário
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboard" class="hidden">
+        <!-- Header -->
+        <header class="bg-white shadow-lg border-b-4 border-blue-600">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center py-4">
+                    <div class="flex items-center space-x-4">
+                        <div class="relative group">
+                            <div class="w-12 h-12 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-lg flex items-center justify-center cursor-pointer" id="logoContainer">
+                                <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M19 7h-3V6a4 4 0 0 0-8 0v1H5a1 1 0 0 0-1 1v11a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8a1 1 0 0 0-1-1zM10 6a2 2 0 0 1 4 0v1h-4V6zm6 13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9h2v1a1 1 0 0 0 2 0V9h4v1a1 1 0 0 0 2 0V9h2v10z"/>
+                                </svg>
+                            </div>
+                            <button id="editLogoBtn" class="absolute -top-1 -right-1 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition duration-200 text-xs">
+                                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div>
+                            <h1 class="text-2xl font-bold text-gray-800">USIVET LOG</h1>
+                            <p class="text-sm text-gray-600">Monitoramento de Entregas</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-4">
+                        <button id="scanBtn" class="bg-gradient-to-r from-green-500 to-green-600 text-white px-6 py-2 rounded-lg font-semibold hover:from-green-600 hover:to-green-700 transition duration-200 flex items-center space-x-2">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M3 4h4v2H5v2H3V4zm0 10H5v2h2v2H3v-4zm18 4h-4v2h2v-2h2v-4h-2v2zM19 4h2v4h-2V6h-2V4h4zM12 6c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm0 10c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4z"/>
+                            </svg>
+                            <span>Escanear Código</span>
+                        </button>
+                        
+                        <button id="logoutBtn" class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition duration-200">
+                            Sair
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <div class="bg-white shadow-sm">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <nav class="flex space-x-8">
+                    <button class="tab-btn active py-4 px-2 border-b-2 border-blue-600 text-blue-600 font-medium" data-tab="motoristas">
+                        Motoristas
+                    </button>
+                    <button class="tab-btn py-4 px-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium" data-tab="transportadora">
+                        Transportadora
+                    </button>
+                    <button class="tab-btn py-4 px-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium" data-tab="alternativo">
+                        Alternativo
+                    </button>
+                    <button class="tab-btn py-4 px-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium" data-tab="expedicao">
+                        Expedição
+                    </button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Week Selector -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="week-selector rounded-lg p-4 text-white">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-4">
+                        <button id="prevWeek" class="bg-white bg-opacity-20 hover:bg-opacity-30 rounded-lg p-2 transition duration-200">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+                            </svg>
+                        </button>
+                        <div class="text-center">
+                            <h3 class="text-lg font-semibold" id="currentWeekTitle">Semana Atual</h3>
+                            <p class="text-sm opacity-90" id="weekRange">22/01 - 28/01/2024</p>
+                        </div>
+                        <button id="nextWeek" class="bg-white bg-opacity-20 hover:bg-opacity-30 rounded-lg p-2 transition duration-200">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
+                            </svg>
+                        </button>
+                    </div>
+                    
+                    <div class="flex space-x-2">
+                        <div class="text-center">
+                            <div class="text-2xl font-bold" id="totalNotas">24</div>
+                            <div class="text-xs opacity-90">Total Notas</div>
+                        </div>
+                        <div class="text-center ml-6">
+                            <div class="text-2xl font-bold" id="entregues">18</div>
+                            <div class="text-xs opacity-90">Entregues</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+            <!-- Motoristas Tab -->
+            <div id="motoristas-content" class="tab-content">
+                <div class="mb-6">
+                    <button id="addMotoristaBtn" class="bg-gradient-to-r from-green-500 to-green-600 text-white px-6 py-3 rounded-lg font-semibold hover:from-green-600 hover:to-green-700 transition duration-200 flex items-center space-x-2">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                        </svg>
+                        <span>Adicionar Motorista</span>
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6" id="motoristasGrid">
+                    <!-- Motorista Cards -->
+                    <div class="motorista-card bg-white rounded-xl shadow-lg p-6" data-motorista="Hilton">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                                    H
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-semibold text-gray-800">Hilton</h3>
+                                    <p class="text-sm text-gray-600">Motorista</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button class="edit-motorista-btn text-gray-400 hover:text-blue-600 transition duration-200 p-1" data-motorista="Hilton">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                                    </svg>
+                                </button>
+                                <div class="status-transit text-white px-3 py-1 rounded-full text-sm font-medium">
+                                    Em Rota
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm font-medium text-gray-700">Próxima Entrega</span>
+                                    <span class="text-xs text-gray-500">NF: 45821</span>
+                                </div>
+                                <p class="text-sm text-gray-800 font-medium">São Paulo - SP</p>
+                                <p class="text-xs text-gray-600">Previsão: 25/01 - 14:30</p>
+                            </div>
+                            
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Notas Pendentes:</span>
+                                <span class="font-semibold text-blue-600">3</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Entregues Hoje:</span>
+                                <span class="font-semibold text-green-600">2</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="motorista-card bg-white rounded-xl shadow-lg p-6" data-motorista="Lourenço">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                                    L
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-semibold text-gray-800">Lourenço</h3>
+                                    <p class="text-sm text-gray-600">Motorista</p>
+                                </div>
+                            </div>
+                            <div class="status-delivered text-white px-3 py-1 rounded-full text-sm font-medium">
+                                Disponível
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm font-medium text-gray-700">Última Entrega</span>
+                                    <span class="text-xs text-gray-500">NF: 45819</span>
+                                </div>
+                                <p class="text-sm text-gray-800 font-medium">Rio de Janeiro - RJ</p>
+                                <p class="text-xs text-gray-600">Concluída: 24/01 - 16:45</p>
+                            </div>
+                            
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Notas Pendentes:</span>
+                                <span class="font-semibold text-blue-600">0</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Entregues Hoje:</span>
+                                <span class="font-semibold text-green-600">4</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="motorista-card bg-white rounded-xl shadow-lg p-6" data-motorista="Jorge">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                                    J
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-semibold text-gray-800">Jorge</h3>
+                                    <p class="text-sm text-gray-600">Motorista</p>
+                                </div>
+                            </div>
+                            <div class="status-pending text-white px-3 py-1 rounded-full text-sm font-medium">
+                                Carregando
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm font-medium text-gray-700">Próxima Rota</span>
+                                    <span class="text-xs text-gray-500">NF: 45823</span>
+                                </div>
+                                <p class="text-sm text-gray-800 font-medium">Belo Horizonte - MG</p>
+                                <p class="text-xs text-gray-600">Previsão: 26/01 - 09:00</p>
+                            </div>
+                            
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Notas Pendentes:</span>
+                                <span class="font-semibold text-blue-600">5</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Entregues Hoje:</span>
+                                <span class="font-semibold text-green-600">1</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="motorista-card bg-white rounded-xl shadow-lg p-6" data-motorista="Marcônio">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-12 h-12 bg-gradient-to-br from-orange-500 to-orange-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                                    M
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-semibold text-gray-800">Marcônio</h3>
+                                    <p class="text-sm text-gray-600">Motorista</p>
+                                </div>
+                            </div>
+                            <div class="status-transit text-white px-3 py-1 rounded-full text-sm font-medium">
+                                Em Rota
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm font-medium text-gray-700">Próxima Entrega</span>
+                                    <span class="text-xs text-gray-500">NF: 45820</span>
+                                </div>
+                                <p class="text-sm text-gray-800 font-medium">Salvador - BA</p>
+                                <p class="text-xs text-gray-600">Previsão: 25/01 - 18:00</p>
+                            </div>
+                            
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Notas Pendentes:</span>
+                                <span class="font-semibold text-blue-600">2</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Entregues Hoje:</span>
+                                <span class="font-semibold text-green-600">3</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="motorista-card bg-white rounded-xl shadow-lg p-6" data-motorista="Michael">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-12 h-12 bg-gradient-to-br from-red-500 to-red-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                                    M
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-semibold text-gray-800">Michael</h3>
+                                    <p class="text-sm text-gray-600">Motorista</p>
+                                </div>
+                            </div>
+                            <div class="status-pending text-white px-3 py-1 rounded-full text-sm font-medium">
+                                Aguardando
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm font-medium text-gray-700">Próxima Rota</span>
+                                    <span class="text-xs text-gray-500">NF: 45824</span>
+                                </div>
+                                <p class="text-sm text-gray-800 font-medium">Curitiba - PR</p>
+                                <p class="text-xs text-gray-600">Previsão: 26/01 - 12:00</p>
+                            </div>
+                            
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Notas Pendentes:</span>
+                                <span class="font-semibold text-blue-600">1</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Entregues Hoje:</span>
+                                <span class="font-semibold text-green-600">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transportadora Tab -->
+            <div id="transportadora-content" class="tab-content hidden">
+                <div class="mb-6">
+                    <button id="addTransportadoraBtn" class="bg-gradient-to-r from-blue-500 to-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:from-blue-600 hover:to-blue-700 transition duration-200 flex items-center space-x-2">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                        </svg>
+                        <span>Adicionar Transportadora</span>
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6" id="transportadoraGrid">
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3 flex-1">
+                                <div class="w-12 h-12 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                                    T1
+                                </div>
+                                <div class="flex-1">
+                                    <h3 class="text-lg font-semibold text-gray-800 editable-name cursor-pointer hover:text-blue-600 transition duration-200" data-original="Transportadora Express">Transportadora Express</h3>
+                                    <p class="text-sm text-gray-600">Parceiro Logístico</p>
+                                </div>
+                                <button class="edit-name-btn text-gray-400 hover:text-blue-600 transition duration-200 p-1">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="status-transit text-white px-3 py-1 rounded-full text-sm font-medium">
+                                Ativo
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm font-medium text-gray-700">Última Coleta</span>
+                                    <span class="text-xs text-gray-500">NF: 45825</span>
+                                </div>
+                                <p class="text-sm text-gray-800 font-medium">Brasília - DF</p>
+                                <p class="text-xs text-gray-600">Coletado: 24/01 - 10:30</p>
+                            </div>
+                            
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Notas em Trânsito:</span>
+                                <span class="font-semibold text-blue-600">8</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Entregues Hoje:</span>
+                                <span class="font-semibold text-green-600">5</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3 flex-1">
+                                <div class="w-12 h-12 bg-gradient-to-br from-teal-500 to-teal-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                                    T2
+                                </div>
+                                <div class="flex-1">
+                                    <h3 class="text-lg font-semibold text-gray-800 editable-name cursor-pointer hover:text-blue-600 transition duration-200" data-original="Rápido Transportes">Rápido Transportes</h3>
+                                    <p class="text-sm text-gray-600">Parceiro Logístico</p>
+                                </div>
+                                <button class="edit-name-btn text-gray-400 hover:text-blue-600 transition duration-200 p-1">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="status-delivered text-white px-3 py-1 rounded-full text-sm font-medium">
+                                Disponível
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm font-medium text-gray-700">Próxima Coleta</span>
+                                    <span class="text-xs text-gray-500">NF: 45826</span>
+                                </div>
+                                <p class="text-sm text-gray-800 font-medium">Fortaleza - CE</p>
+                                <p class="text-xs text-gray-600">Agendado: 25/01 - 08:00</p>
+                            </div>
+                            
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Notas em Trânsito:</span>
+                                <span class="font-semibold text-blue-600">3</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Entregues Hoje:</span>
+                                <span class="font-semibold text-green-600">7</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alternativo Tab -->
+            <div id="alternativo-content" class="tab-content hidden">
+                <div class="mb-6">
+                    <button id="addAlternativoBtn" class="bg-gradient-to-r from-yellow-500 to-yellow-600 text-white px-6 py-3 rounded-lg font-semibold hover:from-yellow-600 hover:to-yellow-700 transition duration-200 flex items-center space-x-2">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                        </svg>
+                        <span>Adicionar Alternativo</span>
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6" id="alternativoGrid">
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3 flex-1">
+                                <div class="w-12 h-12 bg-gradient-to-br from-yellow-500 to-yellow-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                                    A1
+                                </div>
+                                <div class="flex-1">
+                                    <h3 class="text-lg font-semibold text-gray-800 editable-name cursor-pointer hover:text-blue-600 transition duration-200" data-original="Entrega Alternativa">Entrega Alternativa</h3>
+                                    <p class="text-sm text-gray-600">Método Alternativo</p>
+                                </div>
+                                <button class="edit-name-btn text-gray-400 hover:text-blue-600 transition duration-200 p-1">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="status-pending text-white px-3 py-1 rounded-full text-sm font-medium">
+                                Pendente
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm font-medium text-gray-700">Próxima Entrega</span>
+                                    <span class="text-xs text-gray-500">NF: 45827</span>
+                                </div>
+                                <p class="text-sm text-gray-800 font-medium">Recife - PE</p>
+                                <p class="text-xs text-gray-600">Previsão: 26/01 - 15:00</p>
+                            </div>
+                            
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Notas Pendentes:</span>
+                                <span class="font-semibold text-blue-600">2</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Entregues Hoje:</span>
+                                <span class="font-semibold text-green-600">1</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-3 flex-1">
+                                <div class="w-12 h-12 bg-gradient-to-br from-pink-500 to-pink-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                                    A2
+                                </div>
+                                <div class="flex-1">
+                                    <h3 class="text-lg font-semibold text-gray-800 editable-name cursor-pointer hover:text-blue-600 transition duration-200" data-original="Correios Especial">Correios Especial</h3>
+                                    <p class="text-sm text-gray-600">Método Alternativo</p>
+                                </div>
+                                <button class="edit-name-btn text-gray-400 hover:text-blue-600 transition duration-200 p-1">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="status-transit text-white px-3 py-1 rounded-full text-sm font-medium">
+                                Em Trânsito
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm font-medium text-gray-700">Última Postagem</span>
+                                    <span class="text-xs text-gray-500">NF: 45828</span>
+                                </div>
+                                <p class="text-sm text-gray-800 font-medium">Manaus - AM</p>
+                                <p class="text-xs text-gray-600">Postado: 23/01 - 14:20</p>
+                            </div>
+                            
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Notas Pendentes:</span>
+                                <span class="font-semibold text-blue-600">4</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">Entregues Hoje:</span>
+                                <span class="font-semibold text-green-600">2</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Expedição Tab -->
+            <div id="expedicao-content" class="tab-content hidden">
+                <div class="bg-white rounded-xl shadow-lg">
+                    <div class="p-6 border-b border-gray-200">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-xl font-bold text-gray-800">Notas Fiscais na Expedição</h3>
+                                <p class="text-gray-600 mt-1">Aguardando saída para entrega</p>
+                            </div>
+                            <div class="status-expedicao text-white px-4 py-2 rounded-full text-sm font-medium">
+                                <span id="expedicaoCount">12</span> Notas
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="p-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="expedicaoList">
+                            <!-- Nota Fiscal Cards -->
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-purple-500">
+                                <div class="flex justify-between items-start mb-3">
+                                    <div>
+                                        <h4 class="font-semibold text-gray-800">NF: 45830</h4>
+                                        <p class="text-sm text-gray-600">Cliente: Farmácia Central</p>
+                                    </div>
+                                    <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-medium">
+                                        Na Expedição
+                                    </span>
+                                </div>
+                                <div class="space-y-2 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Destino:</span>
+                                        <span class="font-medium">Goiânia - GO</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Entrada:</span>
+                                        <span class="font-medium">24/01 - 08:15</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Aguardando:</span>
+                                        <span class="font-medium text-orange-600">2h 45min</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-purple-500">
+                                <div class="flex justify-between items-start mb-3">
+                                    <div>
+                                        <h4 class="font-semibold text-gray-800">NF: 45831</h4>
+                                        <p class="text-sm text-gray-600">Cliente: Drogaria São Paulo</p>
+                                    </div>
+                                    <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-medium">
+                                        Na Expedição
+                                    </span>
+                                </div>
+                                <div class="space-y-2 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Destino:</span>
+                                        <span class="font-medium">Campinas - SP</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Entrada:</span>
+                                        <span class="font-medium">24/01 - 09:30</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Aguardando:</span>
+                                        <span class="font-medium text-orange-600">1h 30min</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-purple-500">
+                                <div class="flex justify-between items-start mb-3">
+                                    <div>
+                                        <h4 class="font-semibold text-gray-800">NF: 45832</h4>
+                                        <p class="text-sm text-gray-600">Cliente: Farmácia Popular</p>
+                                    </div>
+                                    <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-medium">
+                                        Na Expedição
+                                    </span>
+                                </div>
+                                <div class="space-y-2 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Destino:</span>
+                                        <span class="font-medium">Vitória - ES</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Entrada:</span>
+                                        <span class="font-medium">24/01 - 07:45</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Aguardando:</span>
+                                        <span class="font-medium text-red-600">3h 15min</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-purple-500">
+                                <div class="flex justify-between items-start mb-3">
+                                    <div>
+                                        <h4 class="font-semibold text-gray-800">NF: 45833</h4>
+                                        <p class="text-sm text-gray-600">Cliente: Rede Farma</p>
+                                    </div>
+                                    <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-medium">
+                                        Na Expedição
+                                    </span>
+                                </div>
+                                <div class="space-y-2 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Destino:</span>
+                                        <span class="font-medium">Florianópolis - SC</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Entrada:</span>
+                                        <span class="font-medium">24/01 - 10:20</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Aguardando:</span>
+                                        <span class="font-medium text-orange-600">40min</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-purple-500">
+                                <div class="flex justify-between items-start mb-3">
+                                    <div>
+                                        <h4 class="font-semibold text-gray-800">NF: 45834</h4>
+                                        <p class="text-sm text-gray-600">Cliente: Drogasil</p>
+                                    </div>
+                                    <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-medium">
+                                        Na Expedição
+                                    </span>
+                                </div>
+                                <div class="space-y-2 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Destino:</span>
+                                        <span class="font-medium">Porto Alegre - RS</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Entrada:</span>
+                                        <span class="font-medium">24/01 - 06:30</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Aguardando:</span>
+                                        <span class="font-medium text-red-600">4h 30min</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-purple-500">
+                                <div class="flex justify-between items-start mb-3">
+                                    <div>
+                                        <h4 class="font-semibold text-gray-800">NF: 45835</h4>
+                                        <p class="text-sm text-gray-600">Cliente: Farmácia Pague Menos</p>
+                                    </div>
+                                    <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-medium">
+                                        Na Expedição
+                                    </span>
+                                </div>
+                                <div class="space-y-2 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Destino:</span>
+                                        <span class="font-medium">Natal - RN</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Entrada:</span>
+                                        <span class="font-medium">24/01 - 09:15</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Aguardando:</span>
+                                        <span class="font-medium text-orange-600">1h 45min</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    
+    <!-- Forgot Password Modal -->
+    <div id="forgotPasswordModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-md mx-4">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-orange-500 to-orange-600 rounded-full flex items-center justify-center">
+                    <svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800 mb-2">Recuperar Senha</h3>
+                <p class="text-gray-600">Digite seu email para receber instruções</p>
+            </div>
+            
+            <form id="forgotPasswordForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                    <input type="email" id="recoveryEmail" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent" placeholder="Digite seu email" required>
+                </div>
+                
+                <div class="flex space-x-4 pt-4">
+                    <button type="button" id="cancelForgotPassword" class="flex-1 bg-gray-500 text-white py-3 rounded-lg font-semibold hover:bg-gray-600 transition duration-200">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="flex-1 bg-gradient-to-r from-orange-500 to-orange-600 text-white py-3 rounded-lg font-semibold hover:from-orange-600 hover:to-orange-700 transition duration-200">
+                        Enviar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Register Modal -->
+    <div id="registerModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-md mx-4">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center">
+                    <svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 1L9 7V9C9 10.1 9.9 11 11 11V16L7.5 17.5C7.1 17.7 6.6 17.5 6.4 17.1L4.8 14.3C4.6 13.9 4.8 13.4 5.2 13.2L9 11.2V11C9.9 11 10.9 10.1 11 9H13C13.1 10.1 14.1 11 15 11V11.2L18.8 13.2C19.2 13.4 19.4 13.9 19.2 14.3L17.6 17.1C17.4 17.5 16.9 17.7 16.5 17.5L13 16V11C14.1 11 15 10.1 15 9Z"/>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800 mb-2">Cadastrar Usuário</h3>
+                <p class="text-gray-600">Preencha os dados do novo usuário</p>
+            </div>
+            
+            <form id="registerForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Nome Completo</label>
+                    <input type="text" id="registerName" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="Digite o nome completo" required>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                    <input type="email" id="registerEmail" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="Digite o email" required>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Usuário</label>
+                    <input type="text" id="registerUsername" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="Digite o usuário" required>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Senha</label>
+                    <input type="password" id="registerPassword" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="Digite a senha" required>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Confirmar Senha</label>
+                    <input type="password" id="confirmPassword" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="Confirme a senha" required>
+                </div>
+                
+                <div class="flex space-x-4 pt-4">
+                    <button type="button" id="cancelRegister" class="flex-1 bg-gray-500 text-white py-3 rounded-lg font-semibold hover:bg-gray-600 transition duration-200">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="flex-1 bg-gradient-to-r from-green-500 to-green-600 text-white py-3 rounded-lg font-semibold hover:from-green-600 hover:to-green-700 transition duration-200">
+                        Cadastrar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Logo Modal -->
+    <div id="editLogoModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-md mx-4">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-purple-500 to-purple-600 rounded-full flex items-center justify-center">
+                    <svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800 mb-2">Editar Logo</h3>
+                <p class="text-gray-600">Personalize a logo da empresa</p>
+            </div>
+            
+            <form id="editLogoForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Nome da Empresa</label>
+                    <input type="text" id="companyName" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="USIVET LOG" value="USIVET LOG">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Slogan</label>
+                    <input type="text" id="companySlogan" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="Monitoramento de Entregas" value="Monitoramento de Entregas">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Imagem da Logo</label>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-center w-full">
+                            <label for="logoImageInput" class="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition duration-200">
+                                <div class="flex flex-col items-center justify-center pt-5 pb-6" id="uploadArea">
+                                    <svg class="w-8 h-8 mb-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                                    </svg>
+                                    <p class="mb-2 text-sm text-gray-500">
+                                        <span class="font-semibold">Clique para enviar</span> ou arraste a imagem
+                                    </p>
+                                    <p class="text-xs text-gray-500">PNG, JPG ou SVG (MAX. 2MB)</p>
+                                </div>
+                                <input id="logoImageInput" type="file" class="hidden" accept="image/*" />
+                            </label>
+                        </div>
+                        
+                        <div id="imagePreview" class="hidden">
+                            <div class="relative">
+                                <img id="previewImg" class="w-full h-32 object-contain bg-gray-100 rounded-lg border" />
+                                <button type="button" id="removeImage" class="absolute top-2 right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs hover:bg-red-600 transition duration-200">
+                                    ×
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Cor da Logo</label>
+                    <select id="logoColor" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        <option value="blue">Azul</option>
+                        <option value="green">Verde</option>
+                        <option value="purple">Roxo</option>
+                        <option value="red">Vermelho</option>
+                        <option value="orange">Laranja</option>
+                        <option value="teal">Azul Turquesa</option>
+                    </select>
+                </div>
+                
+                <div class="flex space-x-4 pt-4">
+                    <button type="button" id="cancelEditLogo" class="flex-1 bg-gray-500 text-white py-3 rounded-lg font-semibold hover:bg-gray-600 transition duration-200">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="flex-1 bg-gradient-to-r from-purple-500 to-purple-600 text-white py-3 rounded-lg font-semibold hover:from-purple-600 hover:to-purple-700 transition duration-200">
+                        Salvar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Scanner Modal -->
+    <div id="scannerModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-md mx-4">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center">
+                    <svg class="w-8 h-8 text-white scanner-animation" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 4h4v2H5v2H3V4zm0 10H5v2h2v2H3v-4zm18 4h-4v2h2v-2h2v-4h-2v2zM19 4h2v4h-2V6h-2V4h4z"/>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800 mb-2">Escanear Código de Barras</h3>
+                <p class="text-gray-600">Posicione o código de barras da nota fiscal</p>
+            </div>
+            
+            <form id="scanForm" class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Código de Barras</label>
+                        <input type="text" id="barcodeInput" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="Digite ou escaneie" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Número da NF</label>
+                        <input type="text" id="numeroNfInput" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="Ex: 45830" required>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Cliente</label>
+                        <input type="text" id="clienteInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="Nome do cliente">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Motorista</label>
+                        <select id="motoristaSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent">
+                            <option value="">Selecionar</option>
+                            <option value="Hilton">Hilton</option>
+                            <option value="Lourenço">Lourenço</option>
+                            <option value="Jorge">Jorge</option>
+                            <option value="Marcônio">Marcônio</option>
+                            <option value="Michael">Michael</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Cidade</label>
+                        <input type="text" id="cidadeInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="Cidade">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Estado</label>
+                        <input type="text" id="estadoInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="UF" maxlength="2">
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Previsão de Entrega</label>
+                    <input type="datetime-local" id="previsaoInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent">
+                </div>
+                
+                <div class="flex space-x-4 pt-4">
+                    <button type="button" id="cancelScan" class="flex-1 bg-gray-500 text-white py-3 rounded-lg font-semibold hover:bg-gray-600 transition duration-200">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="flex-1 bg-gradient-to-r from-green-500 to-green-600 text-white py-3 rounded-lg font-semibold hover:from-green-600 hover:to-green-700 transition duration-200">
+                        Confirmar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Sistema de dados
+        let currentWeek = 0;
+        let notasFiscais = JSON.parse(localStorage.getItem('notasFiscais')) || {};
+        let weekData = JSON.parse(localStorage.getItem('weekData')) || {};
+        let transportadoraNames = JSON.parse(localStorage.getItem('transportadoraNames')) || {
+            'Transportadora Express': 'Transportadora Express',
+            'Rápido Transportes': 'Rápido Transportes'
+        };
+        let alternativoNames = JSON.parse(localStorage.getItem('alternativoNames')) || {
+            'Entrega Alternativa': 'Entrega Alternativa',
+            'Correios Especial': 'Correios Especial'
+        };
+        let motoristas = JSON.parse(localStorage.getItem('motoristas')) || [
+            'Hilton', 'Lourenço', 'Jorge', 'Marcônio', 'Michael'
+        ];
+        let usuarios = JSON.parse(localStorage.getItem('usuarios')) || {
+            'admin': { password: '123456', name: 'Administrador', email: 'admin@usivetlog.com' }
+        };
+        let companyData = JSON.parse(localStorage.getItem('companyData')) || {
+            name: 'USIVET LOG',
+            slogan: 'Monitoramento de Entregas',
+            color: 'blue',
+            logoImage: null
+        };
+        
+        // Login
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            if (usuarios[username] && usuarios[username].password === password) {
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+                updateWeekDisplay();
+                updateCompanyInfo();
+            } else {
+                alert('Usuário ou senha incorretos!');
+            }
+        });
+
+        // Forgot Password
+        document.getElementById('forgotPasswordBtn').addEventListener('click', function() {
+            document.getElementById('forgotPasswordModal').classList.remove('hidden');
+        });
+
+        document.getElementById('cancelForgotPassword').addEventListener('click', function() {
+            document.getElementById('forgotPasswordModal').classList.add('hidden');
+            document.getElementById('forgotPasswordForm').reset();
+        });
+
+        document.getElementById('forgotPasswordForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const email = document.getElementById('recoveryEmail').value;
+            alert(`Instruções de recuperação enviadas para ${email}!`);
+            document.getElementById('forgotPasswordModal').classList.add('hidden');
+            document.getElementById('forgotPasswordForm').reset();
+        });
+
+        // Register
+        document.getElementById('registerBtn').addEventListener('click', function() {
+            document.getElementById('registerModal').classList.remove('hidden');
+        });
+
+        document.getElementById('cancelRegister').addEventListener('click', function() {
+            document.getElementById('registerModal').classList.add('hidden');
+            document.getElementById('registerForm').reset();
+        });
+
+        document.getElementById('registerForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('registerName').value;
+            const email = document.getElementById('registerEmail').value;
+            const username = document.getElementById('registerUsername').value;
+            const password = document.getElementById('registerPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            
+            if (password !== confirmPassword) {
+                alert('As senhas não coincidem!');
+                return;
+            }
+            
+            if (usuarios[username]) {
+                alert('Usuário já existe!');
+                return;
+            }
+            
+            usuarios[username] = { password, name, email };
+            localStorage.setItem('usuarios', JSON.stringify(usuarios));
+            
+            alert(`Usuário ${username} cadastrado com sucesso!`);
+            document.getElementById('registerModal').classList.add('hidden');
+            document.getElementById('registerForm').reset();
+        });
+
+        // Edit Logo
+        document.getElementById('editLogoBtn').addEventListener('click', function() {
+            document.getElementById('companyName').value = companyData.name;
+            document.getElementById('companySlogan').value = companyData.slogan;
+            document.getElementById('logoColor').value = companyData.color;
+            
+            // Mostrar imagem atual se existir
+            if (companyData.logoImage) {
+                document.getElementById('previewImg').src = companyData.logoImage;
+                document.getElementById('imagePreview').classList.remove('hidden');
+                document.getElementById('uploadArea').parentElement.classList.add('hidden');
+            } else {
+                document.getElementById('imagePreview').classList.add('hidden');
+                document.getElementById('uploadArea').parentElement.classList.remove('hidden');
+            }
+            
+            document.getElementById('editLogoModal').classList.remove('hidden');
+        });
+
+        document.getElementById('cancelEditLogo').addEventListener('click', function() {
+            document.getElementById('editLogoModal').classList.add('hidden');
+            resetImageUpload();
+        });
+
+        // Upload de imagem
+        document.getElementById('logoImageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Verificar tamanho (2MB)
+                if (file.size > 2 * 1024 * 1024) {
+                    alert('A imagem deve ter no máximo 2MB!');
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('previewImg').src = e.target.result;
+                    document.getElementById('imagePreview').classList.remove('hidden');
+                    document.getElementById('uploadArea').parentElement.classList.add('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Remover imagem
+        document.getElementById('removeImage').addEventListener('click', function() {
+            resetImageUpload();
+        });
+
+        function resetImageUpload() {
+            document.getElementById('logoImageInput').value = '';
+            document.getElementById('previewImg').src = '';
+            document.getElementById('imagePreview').classList.add('hidden');
+            document.getElementById('uploadArea').parentElement.classList.remove('hidden');
+        }
+
+        document.getElementById('editLogoForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            companyData.name = document.getElementById('companyName').value;
+            companyData.slogan = document.getElementById('companySlogan').value;
+            companyData.color = document.getElementById('logoColor').value;
+            
+            // Salvar imagem se foi carregada
+            const previewImg = document.getElementById('previewImg');
+            if (previewImg.src && !previewImg.src.includes('data:') && document.getElementById('logoImageInput').files[0]) {
+                companyData.logoImage = previewImg.src;
+            } else if (previewImg.src && previewImg.src.includes('data:')) {
+                companyData.logoImage = previewImg.src;
+            } else if (!document.getElementById('imagePreview').classList.contains('hidden')) {
+                // Manter imagem atual se não foi alterada
+            } else {
+                companyData.logoImage = null;
+            }
+            
+            localStorage.setItem('companyData', JSON.stringify(companyData));
+            updateCompanyInfo();
+            
+            document.getElementById('editLogoModal').classList.add('hidden');
+            resetImageUpload();
+            alert('Logo atualizada com sucesso!');
+        });
+
+        // Logout
+        document.getElementById('logoutBtn').addEventListener('click', function() {
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+        });
+
+        // Navegação por abas
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const tab = this.dataset.tab;
+                
+                // Atualizar botões
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('active', 'border-blue-600', 'text-blue-600');
+                    b.classList.add('border-transparent', 'text-gray-500');
+                });
+                
+                this.classList.add('active', 'border-blue-600', 'text-blue-600');
+                this.classList.remove('border-transparent', 'text-gray-500');
+                
+                // Mostrar conteúdo
+                document.querySelectorAll('.tab-content').forEach(content => {
+                    content.classList.add('hidden');
+                });
+                
+                document.getElementById(tab + '-content').classList.remove('hidden');
+            });
+        });
+
+        // Edição de nomes
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('edit-name-btn') || e.target.closest('.edit-name-btn')) {
+                const button = e.target.classList.contains('edit-name-btn') ? e.target : e.target.closest('.edit-name-btn');
+                const nameElement = button.parentElement.querySelector('.editable-name');
+                editName(nameElement);
+            }
+            
+            if (e.target.classList.contains('editable-name')) {
+                editName(e.target);
+            }
+        });
+
+        function editName(nameElement) {
+            const currentName = nameElement.textContent;
+            const originalName = nameElement.dataset.original;
+            
+            // Criar input de edição
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.value = currentName;
+            input.className = 'text-lg font-semibold text-gray-800 bg-gray-100 border-2 border-blue-500 rounded px-2 py-1 w-full editable-input';
+            
+            // Substituir elemento
+            nameElement.parentElement.replaceChild(input, nameElement);
+            input.focus();
+            input.select();
+            
+            // Função para salvar
+            function saveName() {
+                const newName = input.value.trim();
+                if (newName && newName !== currentName) {
+                    nameElement.textContent = newName;
+                    
+                    // Salvar no localStorage baseado na aba atual
+                    const activeTab = document.querySelector('.tab-btn.active').dataset.tab;
+                    if (activeTab === 'transportadora') {
+                        transportadoraNames[originalName] = newName;
+                        localStorage.setItem('transportadoraNames', JSON.stringify(transportadoraNames));
+                    } else if (activeTab === 'alternativo') {
+                        alternativoNames[originalName] = newName;
+                        localStorage.setItem('alternativoNames', JSON.stringify(alternativoNames));
+                    }
+                }
+                
+                input.parentElement.replaceChild(nameElement, input);
+            }
+            
+            // Eventos para salvar
+            input.addEventListener('blur', saveName);
+            input.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    saveName();
+                }
+                if (e.key === 'Escape') {
+                    input.parentElement.replaceChild(nameElement, input);
+                }
+            });
+        }
+
+        // Scanner
+        document.getElementById('scanBtn').addEventListener('click', function() {
+            document.getElementById('scannerModal').classList.remove('hidden');
+            document.getElementById('barcodeInput').focus();
+        });
+
+        document.getElementById('cancelScan').addEventListener('click', function() {
+            document.getElementById('scannerModal').classList.add('hidden');
+            document.getElementById('scanForm').reset();
+        });
+
+        document.getElementById('scanForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const codigo = document.getElementById('barcodeInput').value;
+            const cliente = document.getElementById('clienteInput').value;
+            const motorista = document.getElementById('motoristaSelect').value;
+            const cidade = document.getElementById('cidadeInput').value;
+            const estado = document.getElementById('estadoInput').value;
+            const previsao = document.getElementById('previsaoInput').value;
+            
+            if (!notasFiscais[codigo]) {
+                // Primeira escaneada - entrada no sistema
+                notasFiscais[codigo] = {
+                    cliente: cliente,
+                    motorista: motorista,
+                    cidade: cidade,
+                    estado: estado,
+                    previsao: previsao,
+                    status: 'expedicao',
+                    dataEntrada: new Date().toISOString(),
+                    dataEntrega: null
+                };
+                
+                alert(`Nota Fiscal ${codigo} registrada na expedição!`);
+            } else if (notasFiscais[codigo].status === 'expedicao') {
+                // Segunda escaneada - saída da expedição
+                notasFiscais[codigo].status = 'pendente';
+                notasFiscais[codigo].dataSaida = new Date().toISOString();
+                
+                alert(`Nota Fiscal ${codigo} saiu da expedição para entrega!`);
+            } else {
+                // Terceira escaneada - confirmação de entrega
+                notasFiscais[codigo].status = 'entregue';
+                notasFiscais[codigo].dataEntrega = new Date().toISOString();
+                
+                alert(`Entrega da Nota Fiscal ${codigo} confirmada!`);
+            }
+            
+            // Salvar dados
+            localStorage.setItem('notasFiscais', JSON.stringify(notasFiscais));
+            
+            // Fechar modal
+            document.getElementById('scannerModal').classList.add('hidden');
+            document.getElementById('scanForm').reset();
+            
+            // Atualizar dashboard
+            updateDashboard();
+        });
+
+        // Navegação de semanas
+        document.getElementById('prevWeek').addEventListener('click', function() {
+            currentWeek--;
+            updateWeekDisplay();
+        });
+
+        document.getElementById('nextWeek').addEventListener('click', function() {
+            currentWeek++;
+            updateWeekDisplay();
+        });
+
+        function updateWeekDisplay() {
+            const today = new Date();
+            const weekStart = new Date(today);
+            weekStart.setDate(today.getDate() - today.getDay() + 1 + (currentWeek * 7)); // Segunda-feira
+            
+            const weekEnd = new Date(weekStart);
+            weekEnd.setDate(weekStart.getDate() + 6); // Domingo
+            
+            const formatDate = (date) => {
+                return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+            };
+            
+            const weekTitle = currentWeek === 0 ? 'Semana Atual' : 
+                             currentWeek > 0 ? `Semana +${currentWeek}` : 
+                             `Semana ${currentWeek}`;
+            
+            document.getElementById('currentWeekTitle').textContent = weekTitle;
+            document.getElementById('weekRange').textContent = 
+                `${formatDate(weekStart)} - ${formatDate(weekEnd)}/${weekEnd.getFullYear()}`;
+            
+            updateDashboard();
+        }
+
+        function updateDashboard() {
+            // Contar notas da semana atual
+            const totalNotas = Object.keys(notasFiscais).length;
+            const entregues = Object.values(notasFiscais).filter(nota => nota.status === 'entregue').length;
+            const expedicao = Object.values(notasFiscais).filter(nota => nota.status === 'expedicao').length;
+            
+            document.getElementById('totalNotas').textContent = totalNotas;
+            document.getElementById('entregues').textContent = entregues;
+            document.getElementById('expedicaoCount').textContent = expedicao;
+        }
+
+        function updateCompanyInfo() {
+            // Atualizar nome da empresa no header
+            const headerTitle = document.querySelector('header h1');
+            if (headerTitle) {
+                headerTitle.textContent = companyData.name;
+            }
+            
+            // Atualizar slogan no header
+            const headerSlogan = document.querySelector('header p');
+            if (headerSlogan) {
+                headerSlogan.textContent = companyData.slogan;
+            }
+            
+            // Atualizar título na tela de login
+            const loginTitle = document.querySelector('#loginScreen h1');
+            if (loginTitle) {
+                loginTitle.textContent = companyData.name;
+            }
+            
+            // Atualizar slogan na tela de login
+            const loginSlogan = document.querySelector('#loginScreen .text-gray-600');
+            if (loginSlogan && loginSlogan.textContent.includes('Sistema de Monitoramento')) {
+                loginSlogan.textContent = companyData.slogan;
+            }
+            
+            // Atualizar cor da logo
+            const colorMap = {
+                blue: 'from-blue-600 to-indigo-700',
+                green: 'from-green-600 to-green-700',
+                purple: 'from-purple-600 to-purple-700',
+                red: 'from-red-600 to-red-700',
+                orange: 'from-orange-600 to-orange-700',
+                teal: 'from-teal-600 to-teal-700'
+            };
+            
+            // Atualizar logo no header
+            const logoContainer = document.getElementById('logoContainer');
+            if (logoContainer) {
+                if (companyData.logoImage) {
+                    // Usar imagem personalizada
+                    logoContainer.innerHTML = `<img src="${companyData.logoImage}" class="w-full h-full object-contain rounded-lg" alt="Logo">`;
+                    logoContainer.className = 'w-12 h-12 bg-white border-2 border-gray-200 rounded-lg flex items-center justify-center cursor-pointer overflow-hidden';
+                } else {
+                    // Usar ícone padrão com cor
+                    logoContainer.innerHTML = `<svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 7h-3V6a4 4 0 0 0-8 0v1H5a1 1 0 0 0-1 1v11a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8a1 1 0 0 0-1-1zM10 6a2 2 0 0 1 4 0v1h-4V6zm6 13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9h2v1a1 1 0 0 0 2 0V9h4v1a1 1 0 0 0 2 0V9h2v10z"/>
+                    </svg>`;
+                    logoContainer.className = `w-12 h-12 bg-gradient-to-br ${colorMap[companyData.color]} rounded-lg flex items-center justify-center cursor-pointer`;
+                }
+            }
+            
+            // Atualizar logo na tela de login
+            const loginLogo = document.querySelector('#loginScreen .w-24.h-24');
+            if (loginLogo) {
+                if (companyData.logoImage) {
+                    // Usar imagem personalizada
+                    loginLogo.innerHTML = `<img src="${companyData.logoImage}" class="w-full h-full object-contain rounded-full" alt="Logo">`;
+                    loginLogo.className = 'w-24 h-24 mx-auto mb-4 bg-white border-4 border-gray-200 rounded-full flex items-center justify-center overflow-hidden';
+                } else {
+                    // Usar ícone padrão com cor
+                    loginLogo.innerHTML = `<svg class="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 7h-3V6a4 4 0 0 0-8 0v1H5a1 1 0 0 0-1 1v11a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8a1 1 0 0 0-1-1zM10 6a2 2 0 0 1 4 0v1h-4V6zm6 13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9h2v1a1 1 0 0 0 2 0V9h4v1a1 1 0 0 0 2 0V9h2v10z"/>
+                    </svg>`;
+                    loginLogo.className = `w-24 h-24 mx-auto mb-4 bg-gradient-to-br ${colorMap[companyData.color]} rounded-full flex items-center justify-center`;
+                }
+            }
+        }
+
+        // Inicializar
+        updateWeekDisplay();
+        updateCompanyInfo();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'986ef8d125992ece',t:'MTc1OTE4NTUxOC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
